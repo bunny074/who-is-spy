@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who Is the Spy?</title>
+<meta name="claude:search" content="An English party game for 3 to 12 players sharing one phone. Everyone sees a secret word except the spy, then players ask questions, vote, and the spy tries to guess the word. Similar to Spyfall and Bara Al Salfa.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0d1f;--card:#1b1938;--line:#37346b;--ink:#f5f3ff;--mute:#aaa6d4;--hi:#ffc933;--bad:#ff5d7a;--good:#47e0a0}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% -10%,#3b2f7d 0,var(--bg) 55%) fixed,var(--bg);color:var(--ink);font:500 17px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:440px;margin:0 auto;padding:22px 16px 40px;text-align:center;animation:in .35s ease}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+@keyframes pop{from{transform:rotateY(90deg) scale(.9)}}
+h1{margin:4px 0;font-size:40px;font-weight:800;line-height:1.05}h1 span{color:var(--hi)}h2{margin:8px 0;font-size:22px;font-weight:800}p{color:var(--mute);margin:8px 0}
+.logo{font-size:64px;line-height:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 16px;margin:14px 0;box-shadow:0 14px 30px #0006}
+.secret{animation:pop .4s ease;border:2px dashed var(--hi)}
+.stamp{display:inline-block;border:2px solid var(--bad);color:var(--bad);border-radius:6px;padding:0 10px;font-size:13px;font-weight:800;letter-spacing:3px;transform:rotate(-5deg)}
+.big{font-size:34px;font-weight:800;color:var(--hi);margin:8px 0;overflow-wrap:anywhere}
+button,input,select{font:inherit;border-radius:14px;border:2px solid var(--line);padding:13px;width:100%;margin:5px 0}
+button{background:var(--card);color:var(--ink);font-weight:800;cursor:pointer;transition:transform .1s}
+button:active{transform:scale(.97)}
+button.go{background:var(--hi);color:#1b1500;border-color:var(--hi);box-shadow:0 5px 0 #a87d00}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--good)}
+input,select{background:#100f26;color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button{margin:0}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.bar{height:6px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--good)}
+#time{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+ol{text-align:left;color:var(--mute);padding-left:22px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const WORDS={
+"Food":"Pizza,Burger,Sushi,Pasta,Ice Cream,Pancakes,Salad,Chocolate,Soup,Popcorn,Sandwich,Cheese,Rice,French Fries,Donut,Watermelon",
+"Animals":"Lion,Elephant,Dolphin,Penguin,Camel,Giraffe,Shark,Monkey,Cat,Horse,Snake,Eagle,Frog,Crocodile,Rabbit,Bee",
+"Places":"Airport,Hospital,School,Beach,Cinema,Library,Supermarket,Restaurant,Zoo,Gym,Bank,Museum,Park,Hotel,Stadium,Farm",
+"Jobs":"Doctor,Teacher,Pilot,Chef,Police Officer,Firefighter,Farmer,Dentist,Lawyer,Engineer,Photographer,Barber,Nurse,Painter,Driver,Astronaut",
+"Objects":"Phone,Umbrella,Mirror,Clock,Pillow,Scissors,Camera,Backpack,Toothbrush,Fridge,Key,Glasses,Candle,Television,Chair,Wallet",
+"Sports":"Football,Basketball,Tennis,Swimming,Boxing,Volleyball,Golf,Cycling,Karate,Table Tennis,Skiing,Running,Surfing,Archery,Bowling,Chess",
+"Countries":"Egypt,Japan,Brazil,France,Italy,China,India,Canada,Mexico,Spain,Turkey,Australia,Germany,Russia,Morocco,Saudi Arabia"};
+const app=document.getElementById('app');
+let S={screen:'setup',players:['Player 1','Player 2','Player 3','Player 4'],cat:'Random',scores:[]};
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const name=i=>esc(S.players[i]);
+const go=(screen,extra={})=>{Object.assign(S,extra,{screen});draw();scrollTo(0,0)};
+const btn=(label,act,arg='',cls='')=>`<button class="${cls}" data-a="${act}" data-v="${esc(arg)}">${label}</button>`;
+function newRound(){
+  const cat=S.cat==='Random'?Object.keys(WORDS)[rnd(Object.keys(WORDS).length)]:S.cat;
+  const list=WORDS[cat].split(','),word=list[rnd(list.length)];
+  const options=shuffle([word,...shuffle(list.filter(w=>w!==word)).slice(0,7)]);
+  go('pass',{round:cat,word,options,spy:rnd(S.players.length),i:0,order:shuffle(S.players.map((_,i)=>i)),q:0,pair:null,votes:[],guess:null});
+}
+const clock=()=>{const s=Math.max(0,Math.ceil((S.end-Date.now())/1000));return s?`⏱ ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:"⏰ Time's up, vote!"};
+const views={
+how:()=>`<h2>How to Play</h2><div class="card"><ol><li>Pass the phone. Each player secretly sees their role.</li><li>Everyone gets the secret word except the spy.</li><li>Ask each other questions about the word.</li><li>Vote for who you think the spy is.</li><li>The spy gets one chance to guess the word.</li></ol><p>Correct vote: +100. Spy escapes: +100. Spy guesses the word: +100.</p></div>${btn('Got it','reset','','go')}`,
+setup:()=>`<div class="logo">🕵️</div><h1>Who Is <span>the Spy?</span></h1><p>Everyone knows the secret word except one player: the spy.</p>
+<div class="card"><h2>Players (${S.players.length})</h2>
+${S.players.map((p,i)=>`<input data-p="${i}" value="${esc(p)}" maxlength="16" aria-label="Name of player ${i+1}">`).join('')}
+<div class="grid">${btn('− Remove','remove')}${btn('+ Add','add')}</div></div>
+<div class="card"><label for="cat">Category</label><select id="cat">${['Random',...Object.keys(WORDS)].map(c=>`<option ${c===S.cat?'selected':''}>${c}</option>`).join('')}</select></div>
+${btn('Start Game','start','','go')}${btn('How to Play','how')}`,
+pass:()=>`<div class="bar"><i style="width:${S.i/S.players.length*100}%"></i></div><p>Player ${S.i+1} of ${S.players.length}</p><div class="card"><p>Pass the phone to</p><div class="big">${name(S.i)}</div><p>Make sure no one else is looking.</p></div>${btn('Show my role','reveal','','go')}`,
+role:()=>`<p>Category: ${S.round}</p><div class="card secret"><span class="stamp">TOP SECRET</span>${S.i===S.spy?`<div class="big" style="color:var(--bad)">You are the SPY 🕵️</div><p>You don't know the word. Blend in and try to figure it out.</p>`:`<p>The secret word is</p><div class="big">${S.word}</div><p>Find the spy, but don't make the word too obvious.</p>`}</div>${btn('Hide and continue','hide','','go')}`,
+ask:()=>{const n=S.players.length,first=S.q<n;
+const a=first?S.order[S.q]:S.pair[0],b=first?S.order[(S.q+1)%n]:S.pair[1];
+return `<h2>Question Time</h2><p>Category: ${S.round}</p><div id="time" role="timer">${clock()}</div><div class="card"><div class="big">${name(a)}</div><p>asks</p><div class="big">${name(b)}</div><p>one question about the word.</p></div>
+<p>${first?`Question ${S.q+1} of ${n}`:'Bonus questions: keep going or vote'}</p>
+${btn('Next question','next','',first?'go':'')}${first?'':btn('Start voting','vote','','go')}`},
+votePass:()=>`<div class="card"><p>Secret vote. Pass the phone to</p><div class="big">${name(S.i)}</div></div>${btn('I am ready','ballot','','go')}`,
+ballot:()=>`<h2>${name(S.i)}, who is the spy?</h2>${S.players.map((_,i)=>i===S.i?'':btn(name(i),'cast',i)).join('')}`,
+caught:()=>{const c=S.players.map((_,i)=>S.votes.filter(v=>v===i).length),max=Math.max(...c),top=c.filter(x=>x===max).length;
+return `<h2>Votes</h2><div class="card">${S.players.map((_,i)=>`<div class="row"><span>${name(i)}</span><b>${c[i]}</b></div>`).join('')}</div>
+<div class="card"><p>The spy was</p><div class="big">${name(S.spy)}</div><p>${c[S.spy]===max&&top===1?'Caught! 🎯':'The spy escaped! 😎'}</p></div>
+<p>${name(S.spy)}, take the phone for one last chance: guess the word.</p>${btn('Guess the word','toGuess','','go')}`},
+guess:()=>`<h2>${name(S.spy)}, what was the word?</h2><div class="grid">${S.options.map(w=>btn(w,'pick',w)).join('')}</div>`,
+result:()=>`<h2>${S.guess===S.word?'The spy guessed it! 🎉':'Wrong guess! ❌'}</h2><div class="card"><p>The word was</p><div class="big">${S.word}</div></div>
+<div class="card"><h2>Scoreboard</h2>${S.players.map((_,i)=>[i,S.scores[i]||0]).sort((a,b)=>b[1]-a[1]).map(([i,s])=>`<div class="row"><span>${name(i)}${i===S.spy?' 🕵️':''}</span><b>${s}</b></div>`).join('')}</div>
+${btn('Play another round','again','','go')}${btn('Change players (resets scores)','reset')}`};
+const acts={
+add:()=>{if(S.players.length<12){S.players.push('Player '+(S.players.length+1));draw()}},
+remove:()=>{if(S.players.length>3){S.players.pop();draw()}},
+start:()=>{S.players=S.players.map((p,i)=>p.trim()||'Player '+(i+1));S.scores=S.players.map(()=>0);try{localStorage.setItem('spyNames',JSON.stringify(S.players))}catch(e){}newRound()},
+reveal:()=>go('role'),
+hide:()=>S.i+1<S.players.length?go('pass',{i:S.i+1}):go('ask',{end:Date.now()+S.players.length*45000}),
+next:()=>{S.q++;if(S.q>=S.players.length){const [a,b]=shuffle(S.players.map((_,i)=>i));S.pair=[a,b]}draw()},
+vote:()=>go('votePass',{i:0}),
+ballot:()=>go('ballot'),
+cast:v=>{S.votes[S.i]=+v;S.i+1<S.players.length?go('votePass',{i:S.i+1}):go('caught')},
+toGuess:()=>go('guess'),
+pick:w=>{const c=S.players.map((_,i)=>S.votes.filter(v=>v===i).length),max=Math.max(...c);
+  S.votes.forEach((v,i)=>{if(i!==S.spy&&v===S.spy)S.scores[i]+=100});
+  if(!(c[S.spy]===max&&c.filter(x=>x===max).length===1))S.scores[S.spy]+=100;
+  if(w===S.word)S.scores[S.spy]+=100;
+  go('result',{guess:w})},
+again:newRound,
+reset:()=>go('setup'),
+how:()=>go('how')};
+function draw(){app.innerHTML=views[S.screen]()}
+app.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)acts[b.dataset.a](b.dataset.v)});
+app.addEventListener('input',e=>{if(e.target.dataset.p!==undefined)S.players[e.target.dataset.p]=e.target.value;if(e.target.id==='cat')S.cat=e.target.value});
+setInterval(()=>{const t=S.screen==='ask'&&document.getElementById('time');if(t)t.textContent=clock()},500);
+try{const n=JSON.parse(localStorage.getItem('spyNames'));if(Array.isArray(n)&&n.length>=3)S.players=n}catch(e){}
+const boot=d=>{if(d&&d.screen)S=d;draw()};
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
